@@ -9,7 +9,7 @@ button,input{font:inherit;border:0;border-radius:8px;padding:7px 11px}
 button{cursor:pointer;background:#54e1bf;color:#102539;font-weight:bold}
 input{width:100%;box-sizing:border-box;margin:12px 0}
 p{color:#bcdae6;overflow-wrap:anywhere}#hide{float:right;padding:0 7px;background:transparent;color:white}
-</style><button id="open">等卡</button><section hidden><button id="hide">×</button><b>AutoDL　等卡助手 2.4.1</b>
+</style><button id="open">等卡</button><section hidden><button id="hide">×</button><b>AutoDL　等卡助手 2.5.1</b>
 <div style="margin-top:10px">检查间隔 <select id="pace" style="padding:5px;border-radius:5px"><option value="1000">1 秒 · 快速</option><option value="3000">3 秒</option><option value="5000">5 秒</option><option value="10000">10 秒</option></select></div>
 <input placeholder="完整实例 ID，多个用逗号分隔"><div id="targets" style="white-space:pre-line;color:#59f6bf;max-height:140px;overflow:auto"></div><p>原机等卡，无等待时限。仅限同页已关机的普通实例，按输入顺序优先开一台。</p>
 <button id="go">定位实例</button>
@@ -19,9 +19,10 @@ p{color:#bcdae6;overflow-wrap:anywhere}#hide{float:right;padding:0 7px;backgroun
 <div style="margin:8px 0;color:#ffda9c">正式启动后按实时报价自动创建并开机一台，扩容另计费，不自动关机。</div>
 <button id="clone" style="background:#ffcf83;margin-bottom:8px">启动应急克隆 · 同意按量计费</button>
 <div>仅提醒模式（不提交）</div><input id="model" placeholder="GPU 型号，如 vGPU-48GB"><label>至少 <input id="units" type="number" min="1" max="16" value="1" style="width:65px"> 张</label>
-<button id="find">查找空卡</button></details></section>`
+<button id="find">查找空卡</button></details><button id="bark" style="margin-top:12px;background:transparent;color:#87ebd3;padding:3px 0">iPhone 推送设置 · Bark ↗</button><button id="resend" style="background:transparent;color:#bcdae6;padding:3px 0">核对运行状态并补发 Bark</button></section>`
 const $=s=>ui.querySelector(s), field=$('input'),go=$('#go')
 function show(on){$('section').hidden=!on;$('#open').hidden=on}
+$('#bark').onclick=()=>send('options')
 $('#open').onclick=()=>show(true)
 $('#hide').onclick=()=>show(false)
 chrome.runtime.onMessage.addListener(()=>show($('section').hidden))
@@ -79,17 +80,47 @@ function reset(){
 }
 field.oninput=reset
 send('hello')
-function stop(note){
+let receiptKey
+function statusReceipt(j,status){
+ if(job||receiptKey!==j.key)return
+ const results={accepted:'Bark 已受理',off:'Bark 未启用',failed:'Bark 发送失败',denied:'Bark 权限不足'}
+ say($('p').textContent+' · '+(results[status]||'Bark 结果未知'))
+}
+$('#resend').onclick=async()=>{
+ if(job)return
+ const id=field.value.trim()
+ const r=/^[A-Za-z0-9_-]{6,80}$/.test(id)&&locate(id)
+ const state=r&&label(r.cells?.[1]||r)
+ if(!state||!/运行中|已开机/.test(state)||/无卡/.test(state))return say('请输入当前页一台有卡运行中的完整实例 ID。')
+ reset()
+ const j=job={key:crypto.randomUUID()}
+ lock(true);say('只读核对运行状态…')
+ const ok=await send('start',{key:j.key,dry:false}).catch(()=>false)
+ if(job!==j)return
+ if(!ok)return stop('已有任务或扩展不可用，未补发。')
+ if(locate(id)!==r||label(r.cells?.[1]||r)!==state)return stop('状态已变化，未补发。')
+ stop(id+' 已显示运行中，未操作实例。','running')
+}
+function stop(note,event){
  const j=job
  if(!j)return
  job=null;j.leave?.();reset();lock(false);show(true)
  say(note||'已停止。已提交的开机请求不会撤回。')
- send('stop',{key:j.key,note}).catch(()=>{})
+ receiptKey=j.key
+ send('stop',{key:j.key,note,event}).then(status=>{if(event)statusReceipt(j,status)}).catch(()=>{if(event)statusReceipt(j,'failed')})
 }
 window.addEventListener('pagehide',()=>stop())
+function sameList(a,b){
+ if(a===b)return true
+ if(!a||!b)return false
+ const x=new URL(a),y=new URL(b)
+ if(x.pathname!=='/console/instance/list'||y.pathname!==x.pathname)return false
+ for(const u of [x,y])u.searchParams.delete('_random_')
+ return x.href===y.href
+}
 function active(j){
  if(job!==j)return false
- if(location.href!==j.url||!chrome.runtime.id){
+ if(!sameList(location.href,j.url)||!chrome.runtime.id){
   stop('扩展或页面已改变，已停止。');return false
  }
  return true
@@ -101,7 +132,7 @@ function same(j){
  })
 }
 function lock(on){
- for(const e of [field,$('#dry'),$('#pace'),$('#clone'),$('#model'),$('#units'),$('#find')])e.disabled=on
+ for(const e of [field,$('#resend'),$('#dry'),$('#pace'),$('#clone'),$('#model'),$('#units'),$('#find')])e.disabled=on
  if(on){go.hidden=false;go.textContent='停止等卡'}
 }
 go.onclick=()=>prepare(false)
@@ -181,7 +212,10 @@ async function launch(j,id,row){
   await sleep(250)
   if(!active(j))return
   const d=dialogs(),msg=warnings(),r=locate(id)
-  if(r&&/运行中|开机中|启动中/.test(label(r))||/开机成功|开机请求已提交/.test(msg))return stop(id+' 已出现开机提示，已停止全部监控，请核实运行状态和计费。')
+  const state=r?label(r.cells?.[1]||r):''
+  if(/无卡模式/.test(state)||/开机失败|启动失败/.test(state+msg))return stop(id+' 未确认有卡开机，请核对状态。')
+  if(/运行中|已开机/.test(state))return stop(id+' 已显示运行中，请核实 GPU 和计费。','running')
+  if(/开机中|启动中/.test(state)||/开机成功|开机请求已提交/.test(msg))return stop(id+' 已出现开机提示，请核实运行状态和计费。','starting')
   if(danger.test(msg)||d.length>1)return stop(id+' 需要人工核对，已停止。')
   if(!d.length&&off(r)&&(shortage.test(msg)||limited.test(msg))){
    if(limited.test(msg))backoff(j)
@@ -495,8 +529,12 @@ async function submitClone(j,host){
  say('已点击创建并开机，等待平台响应。不重复提交。')
  for(let i=0;i<40;i++){
   await sleep(300)
+  if(job!==j)return
+  if(location.href!==j.url&&new URL(location.href).pathname==='/console/instance/list'){
+   return stop('创建后已返回实例列表，请核实新实例与数据盘状态。','review')
+  }
   if(!active(j))return
-  if(/克隆成功|创建成功|已提交|正在拷贝数据盘/.test(warnings()))return stop('平台已返回创建提示。请核实新实例运行状态和数据盘复制进度。')
+  if(/克隆成功|创建成功|(?:创建|克隆)(?:请求|订单)?已提交|正在拷贝数据盘/.test(warnings()))return stop('平台已返回创建提示。请核实新实例运行状态和数据盘复制进度。','clone')
   if(dialogs().length||warnings())break
  }
  if(job===j)stop('已点击一次创建并开机，结果待核实。请检查弹窗和实例列表，勿重复下单。')

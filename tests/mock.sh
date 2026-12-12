@@ -8,8 +8,8 @@ cat > "$dir/test.html" <<'HTML'
 <script>
 let root, clicks=[], checks=[], mode, confirmed=0
 window.onerror=e=>document.title=e
-let stored,commits=0,route=location.href
-const mockChrome={runtime:{id:'test',onMessage:{addListener(){}},sendMessage:async m=>{if(m.op==='source')stored=m.source;if(m.op==='readSource')return stored;if(m.op==='commit')commits++;return true}}}
+let events=[],stored,commits=0,route=location.href
+const mockChrome={runtime:{id:'test',onMessage:{addListener(){}},sendMessage:async m=>{if(m.event)events.push(m.event);if(m.op==='source')stored=m.source;if(m.op==='readSource')return stored;if(m.op==='commit')commits++;return true}}}
 function setup(s){
  mode=s;checks=[];clicks=[];confirmed=0
  document.querySelectorAll('table,[role]').forEach(x=>x.remove())
@@ -37,7 +37,7 @@ function setup(s){
     d.innerHTML='<i></i> 确认开机吗？ 实例将按'+price+'整点扣费'+(mode==='rate-extra'?'并自动续费':'')+'<button>取消</button><button><span>确定</span></button>'
     d.firstElementChild.nextElementSibling.onclick=()=>{throw Error('unexpected cancel')}
    }
-   d.lastElementChild.onclick=()=>{confirmed++;row.cells[1].innerText='运行中';d.remove()}
+   d.lastElementChild.onclick=()=>{confirmed++;if(mode==='url')route='https://www.autodl.com/console/instance/list?_random_=222';if(mode==='away')route='https://www.autodl.com/console/other';row.cells[1].innerText='运行中';d.remove()}
    document.body.append(d)
   }
  }
@@ -57,6 +57,11 @@ cat >> "$dir/test.html" <<'HTML'
  setup('empty');await wait(900)
  check(root.querySelector('#targets').innerText.includes('aaa111')&&root.querySelectorAll('div[style*="position: fixed"],div[style*="position:fixed"]').length===2)
  const now=Date.now;Date.now=()=>now()+86400000;await wait(5600);Date.now=now;check(checks.length>=12&&checks[2][1]-checks[0][1]>=995&&!clicks.length);click()
+ route='https://www.autodl.com/console/instance/list?_random_=111'
+ setup('url');await wait(1900);check(events.join()==='running'&&confirmed===1)
+ root.querySelector('input').value='aaa111'
+ root.querySelector('#resend').click();await wait(150);check(events.join()==='running,running'&&clicks.length===1)
+ setup('away');await wait(1900);check(events.length===2)
  setup('both');await wait(4000);check(clicks.join()==='aaa111'&&confirmed===1)
  setup('second');await wait(1800);check(clicks.join()==='bbb222'&&confirmed===1)
  setup('rate');await wait(1800);check(confirmed===1&&clicks.join()==='aaa111')
@@ -111,6 +116,7 @@ cat >> "$dir/test.html" <<'HTML'
   await wait(6000);check(submitted===(dry?0:1)&&commits===(dry?0:1)&&by('expand').checked&&by('size').value==='101')
   if(dry)check(uiEl('p').innerText.includes('演练完成'))
  }
+ check(events.includes('running')&&events.filter(x=>x==='clone').length===1)
  document.title='PASS'
 })()
 </script>

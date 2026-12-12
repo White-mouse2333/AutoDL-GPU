@@ -6,6 +6,17 @@ global.chrome={
  tabs:{onRemoved:event(),onUpdated:event()},
  storage:{session:{get:async()=>data,set:async v=>{Object.assign(data,v)},remove:async k=>{delete data[k]}}}
 }
+let local={},requests=[]
+chrome.storage.local={setAccessLevel:async o=>assert.equal(o.accessLevel,'TRUSTED_CONTEXTS'),get:async()=>local,set:async v=>Object.assign(local,v)}
+chrome.permissions={contains:async()=>true}
+chrome.notifications={create:async()=>{}}
+global.fetch=async(url,opts)=>{
+ assert.equal(url,'https://api.day.app/push')
+ assert.equal(opts.method,'POST')
+ requests.push(JSON.parse(opts.body))
+ return {ok:true,json:async()=>({code:200})}
+}
+global.importScripts=file=>require('node:vm').runInThisContext(require('node:fs').readFileSync(__dirname+'/../AutoDL-GPU/'+file,'utf8')+';global.Bark=Bark')
 require('../AutoDL-GPU/worker.js')
 const send=(id,op,key=id,extra={})=>new Promise(resolve=>chrome.runtime.onMessage.run({op,key,dry:false,...extra},{tab:{id},documentId:String(id)},resolve))
 ;(async()=>{
@@ -36,5 +47,25 @@ const send=(id,op,key=id,extra={})=>new Promise(resolve=>chrome.runtime.onMessag
  assert.equal(await send(1,'start',1,{dry:true}),true)
  await send(1,'source',1,{source})
  assert.equal(await send(1,'commit',1,source),false)
- console.log('worker PASS')
+ assert.equal(await Bark.push('test'),'off')
+ assert.throws(()=>Bark.parse('https://other.example/mock123456'))
+ local.barkKey=Bark.parse('https://api.day.app/mock123456/test')
+ assert.equal(local.barkKey,'mock123456')
+ await send(1,'stop',1,{event:'running'})
+ assert.equal(requests.length,0)
+ await send(1,'start')
+ await send(1,'stop',1,{event:'running',note:'private-id'})
+ await send(1,'stop',1,{event:'running'})
+ assert.equal(requests.length,1)
+ assert(!JSON.stringify(requests).includes('private-id'))
+ assert.equal(requests[0].device_key,local.barkKey)
+ await send(1,'start')
+ await send(1,'source',1,{source})
+ await send(1,'commit',1,source)
+ await send(1,'stop',1,{event:'clone'})
+ assert.equal(requests.length,2)
+ assert.match(requests[1].title,/克隆/)
+ global.fetch=async()=>{throw Error('offline')}
+ assert.equal(await Bark.push('test'),'failed')
+ console.log('worker + Bark PASS')
 })()

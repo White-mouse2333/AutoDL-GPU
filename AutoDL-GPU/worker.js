@@ -1,3 +1,4 @@
+importScripts('bark.js')
 chrome.action.onClicked.addListener(tab=>chrome.tabs.sendMessage(tab.id,'toggle').catch(()=>{}))
 // Serialize claims across tabs, even when the service worker wakes from idle.
 let queue=Promise.resolve()
@@ -9,6 +10,7 @@ function serial(fn){
 const db=chrome.storage.session
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(!s.tab)return
+ if(m.op==='options'){chrome.runtime.openOptionsPage().then(()=>reply(true),()=>reply(false));return true}
  serial(async()=>{
   let {job}=await db.get('job')
   const tab=s.tab.id, doc=s.documentId
@@ -37,10 +39,17 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   }
   if(m.op==='stop'){
    await db.remove('job')
+   const notify=!job.dry&&(job.sent?['clone','review'].includes(m.event):['running','starting'].includes(m.event))
    if(m.note)chrome.notifications.create({type:'basic',iconUrl:'icon.png',title:'AutoDL 等卡助手',message:m.note}).catch(()=>{})
+   if(notify)return {notify:m.event}
   }
   return true
- }).then(reply,()=>reply(false))
+ }).then(async result=>{
+  if(!result?.notify)return reply(result)
+  const status=await Bark.push(result.notify).catch(()=>'failed')
+  if(status==='failed'||status==='denied')chrome.notifications.create({type:'basic',iconUrl:'icon.png',title:'Bark 推送失败',message:'请检查扩展的 Bark 设置。此错误不会重试开机。'}).catch(()=>{})
+  reply(status)
+ },()=>reply(false))
  return true
 })
 function release(tab){

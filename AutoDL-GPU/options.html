@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iPhone 推送 · AutoDL 等卡助手</title>
+<style>
+*{box-sizing:border-box}body{background:#eef4f6;color:#17344b;font:16px/1.65 system-ui;margin:0}
+main{max-width:620px;margin:7vh auto;padding:30px}article{background:white;border-radius:20px;box-shadow:0 12px 44px #1232;padding:30px}
+header{color:#087763;font-weight:650}h1{margin:8px 0;font-size:30px}p{color:#42596c}label{font-weight:650}
+button,input{font:inherit;padding:10px 14px;border-radius:9px;border:1px solid #bed0d9;background:white;color:inherit}
+input{width:100%;margin:8px 0 16px}button{cursor:pointer;margin:0 5px 8px 0}button:first-of-type{background:#086954;color:white;border-color:#086954}
+button:disabled{opacity:.45;cursor:default}small{display:block;margin-top:18px;color:#54687a}output{display:block;color:#086954;margin-top:8px}
+</style>
+<main><header>AutoDL 等卡助手　/　通知设置</header>
+<h1>用 Bark 接收 iPhone 通知</h1>
+<p>在 iPhone 打开 Bark，允许通知，复制首页的推送链接。粘贴到下方后，点击「保存并启用」，再发送测试。</p>
+<article>
+<label for="key">Bark 设备 Key 或官方推送链接</label>
+<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="https://api.day.app/…">
+<button id="save">保存并启用</button><button id="test" disabled>发送测试</button><button id="clear" disabled>关闭并清除</button>
+<output id="status" role="status">正在读取设置…</output>
+</article>
+<p>原机收到开机提示或显示运行中、正式克隆返回创建提示时通知。演练、无库存和手动停止不会推送。收到受理提示后，请到控制台确认实际运行状态。</p>
+<small>仅使用 Bark 官方服务，无需 VPS。密钥保存在这台电脑的扩展本地存储中，未额外加密，不随 Chrome 同步。发送时仅向 api.day.app 传输设备 Key 和固定通知内容，不包含实例 ID、账号或页面文本。请勿公开推送链接。</small>
+</main><script src="bark.js"></script><script src="options.js"></script></html>

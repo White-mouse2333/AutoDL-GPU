@@ -1,7 +1,9 @@
 {
- "manifest_version":3,"name":"AutoDL 等卡助手","version":"2.4.1",
+ "manifest_version":3,"name":"AutoDL 等卡助手","version":"2.5.1",
  "description":"为已有普通容器实例监控空闲 GPU，支持原机开机和同规格自动克隆开机。",
  "permissions":["storage","notifications"],
+ "optional_host_permissions":["https://api.day.app/*"],
+ "options_page":"options.html",
  "background":{"service_worker":"worker.js"},
  "action":{"default_title":"显示或收起等卡助手"},
  "content_scripts":[{"matches":["https://www.autodl.com/console/*","https://autodl.com/console/*"],"js":["watch.js"]}]
