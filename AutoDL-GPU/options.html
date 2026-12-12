@@ -17,6 +17,8 @@ button:disabled{opacity:.45;cursor:default}small{display:block;margin-top:18px;c
 <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="https://api.day.app/…">
 <button id="save">保存并启用</button><button id="test" disabled>发送测试</button><button id="clear" disabled>关闭并清除</button>
 <output id="status" role="status">正在读取设置…</output>
+<p><label><input id="observe" type="checkbox" style="width:auto" disabled> 全列表开机提醒</label><br>仅观察当前页普通实例从已关机变为有卡运行中。请保持列表打开。不会自动开机。</p>
+<details><summary>最近通知记录（仅本机）</summary><div id="history" style="white-space:pre-line;font-size:14px"></div></details>
 </article>
 <p>原机收到开机提示或显示运行中、正式克隆返回创建提示时通知。演练、无库存和手动停止不会推送。收到受理提示后，请到控制台确认实际运行状态。</p>
 <small>仅使用 Bark 官方服务，无需 VPS。密钥保存在这台电脑的扩展本地存储中，未额外加密，不随 Chrome 同步。发送时仅向 api.day.app 传输设备 Key 和固定通知内容，不包含实例 ID、账号或页面文本。请勿公开推送链接。</small>

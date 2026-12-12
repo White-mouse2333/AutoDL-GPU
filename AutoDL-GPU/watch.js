@@ -9,9 +9,9 @@ button,input{font:inherit;border:0;border-radius:8px;padding:7px 11px}
 button{cursor:pointer;background:#54e1bf;color:#102539;font-weight:bold}
 input{width:100%;box-sizing:border-box;margin:12px 0}
 p{color:#bcdae6;overflow-wrap:anywhere}#hide{float:right;padding:0 7px;background:transparent;color:white}
-</style><button id="open">等卡</button><section hidden><button id="hide">×</button><b>AutoDL　等卡助手 2.5.1</b>
+</style><button id="open">等卡</button><section hidden><button id="hide">×</button><b>AutoDL　等卡助手 2.6.0</b>
 <div style="margin-top:10px">检查间隔 <select id="pace" style="padding:5px;border-radius:5px"><option value="1000">1 秒 · 快速</option><option value="3000">3 秒</option><option value="5000">5 秒</option><option value="10000">10 秒</option></select></div>
-<input placeholder="完整实例 ID，多个用逗号分隔"><div id="targets" style="white-space:pre-line;color:#59f6bf;max-height:140px;overflow:auto"></div><p>原机等卡，无等待时限。仅限同页已关机的普通实例，按输入顺序优先开一台。</p>
+<select id="pick" aria-label="按名称选择实例" style="width:100%;margin-top:8px;padding:6px"><option value="">按名称选择当前页实例</option></select><input placeholder="完整实例 ID，多个用逗号分隔"><div id="targets" style="white-space:pre-line;color:#59f6bf;max-height:140px;overflow:auto"></div><p>原机等卡，无等待时限。仅限同页已关机的普通实例，按输入顺序优先开一台。</p>
 <button id="go">定位实例</button>
 <details id="emergency" style="margin-top:12px;border-top:1px solid #526374;padding-top:10px"><summary style="cursor:pointer">应急克隆 · 可选</summary>
 <div style="margin:8px 0">填写一个已关机实例 ID。按同地区、同型号、同卡数循环找机，复制系统盘和数据盘。原机保留。</div>
@@ -78,7 +78,39 @@ function reset(){
  sourceMode=false
  go.hidden=false
 }
-field.oninput=reset
+const pick=$('#pick')
+field.oninput=()=>{pick.value='';reset()}
+pick.onchange=()=>{if(!job&&pick.value){field.value=pick.value;reset()}}
+let menu='',snapshot='',lastSample=0
+function sampleList(){
+ if(!/^\/console\/instance\/list\/?$/.test(new URL(location.href).pathname))return
+ const choices=[],states=[]
+ for(const row of all('tr')){
+  if(!row.cells?.[2])continue
+  const text=row.cells[0].innerText
+  const match=/(?:^|[^\w-])([a-z0-9]{6,32}-[a-z0-9]{5,32})(?![\w-])/i.exec(text)
+  if(!match)continue
+  const id=match[1]
+  if(locate(id)!==row)continue
+  const name=text.slice(match.index+match[0].length).replace(/[\uE000-\uF8FF]/g,'').trim().split('\n')[0]
+  choices.push([id,name?name+' · '+id:id])
+  const status=label(row.cells[1])
+  if(/已关机|已停止/.test(status))states.push({id,state:'off'})
+  else if(/运行中|已开机/.test(status)&&!/无卡|关机中|重启中/.test(status))states.push({id,state:'running'})
+ }
+ if(menu!==JSON.stringify(choices)){
+  menu=JSON.stringify(choices)
+  pick.replaceChildren(new Option('按名称选择当前页实例',''),...choices.map(([id,title])=>new Option(title,id)))
+  if(choices.some(([id])=>id===field.value))pick.value=field.value
+ }
+ const next=JSON.stringify(states)
+ if(next!==snapshot||Date.now()-lastSample>4500){
+  snapshot=next;lastSample=Date.now()
+  send('states',{states}).catch(()=>{snapshot=''})
+ }
+}
+const sampling=setInterval(()=>chrome.runtime.id?sampleList():clearInterval(sampling),1500)
+sampleList()
 send('hello')
 let receiptKey
 function statusReceipt(j,status){
@@ -93,7 +125,7 @@ $('#resend').onclick=async()=>{
  const state=r&&label(r.cells?.[1]||r)
  if(!state||!/运行中|已开机/.test(state)||/无卡/.test(state))return say('请输入当前页一台有卡运行中的完整实例 ID。')
  reset()
- const j=job={key:crypto.randomUUID()}
+ const j=job={target:id,manual:true,key:crypto.randomUUID()}
  lock(true);say('只读核对运行状态…')
  const ok=await send('start',{key:j.key,dry:false}).catch(()=>false)
  if(job!==j)return
@@ -107,7 +139,7 @@ function stop(note,event){
  job=null;j.leave?.();reset();lock(false);show(true)
  say(note||'已停止。已提交的开机请求不会撤回。')
  receiptKey=j.key
- send('stop',{key:j.key,note,event}).then(status=>{if(event)statusReceipt(j,status)}).catch(()=>{if(event)statusReceipt(j,'failed')})
+ send('stop',{key:j.key,note,event,id:j.target||j.src?.id,manual:j.manual}).then(status=>{if(event)statusReceipt(j,status)}).catch(()=>{if(event)statusReceipt(j,'failed')})
 }
 window.addEventListener('pagehide',()=>stop())
 function sameList(a,b){
@@ -132,7 +164,7 @@ function same(j){
  })
 }
 function lock(on){
- for(const e of [field,$('#resend'),$('#dry'),$('#pace'),$('#clone'),$('#model'),$('#units'),$('#find')])e.disabled=on
+ for(const e of [field,$("#pick"),$('#resend'),$('#dry'),$('#pace'),$('#clone'),$('#model'),$('#units'),$('#find')])e.disabled=on
  if(on){go.hidden=false;go.textContent='停止等卡'}
 }
 go.onclick=()=>prepare(false)
@@ -199,6 +231,7 @@ function backoff(j){
  say('页面提示限流，'+j.delay/1000+' 秒后再查。')
 }
 async function launch(j,id,row){
+ j.target=id
  const b=power(row)
  if(!b)return stop(id+' 有库存，但找不到可用的开机按钮，请手动核对。')
  if(!await send('check',{key:j.key})||!active(j)||!same(j)||locate(id)!==row||power(row)!==b||dialogs().length||warnings()){

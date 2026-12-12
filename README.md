@@ -2,10 +2,16 @@
 
 在 Chrome 中等待 AutoDL 普通容器实例的 GPU 空闲。可以等原机开机，也可以在同地区寻找同型号、同卡数的其他主机，克隆环境和数据盘。
 
-**[下载 v2.5.1 安装包](https://github.com/White-mouse2333/AutoDL-GPU/releases/download/v2.5.1/AutoDL-GPU.zip)** · [查看所有版本](https://github.com/White-mouse2333/AutoDL-GPU/releases) · [反馈问题](https://github.com/White-mouse2333/AutoDL-GPU/issues)
+**[下载 v2.6.0 安装包](https://github.com/White-mouse2333/AutoDL-GPU/releases/download/v2.6.0/AutoDL-GPU.zip)** · [查看所有版本](https://github.com/White-mouse2333/AutoDL-GPU/releases) · [反馈问题](https://github.com/White-mouse2333/AutoDL-GPU/issues)
 
 > [!WARNING]
 > **首次使用建议先演练。** 原机等卡和正式克隆会自动确认付费操作，没有价格上限，也不会自动关机。正式克隆会新建实例，保留原机，数据盘扩容可能另行收费。请先核对平台报价，并遵守平台使用规则。
+
+## v2.6.0 更新内容
+
+面板可按名称选择当前页的普通实例，自动填入完整 ID。原机等卡、应急克隆、演练和补发沿用所选 ID，选择本身不会开机。
+
+在 Bark 设置中勾选「全列表开机提醒」，即可观察当前页所有普通实例，包括手动或 Dot 直接开机。首次读取只记录基线，之后同一标签页看到已关机变为有卡运行中才提醒。插件已通知的同一次开机会短时去重。请保持列表打开，页面未更新、电脑休眠或开关机太快都可能漏报。设置页仅在本机保留最近 20 条通知结果和对应实例 ID，关闭并清除时删除。
 
 ## v2.5.1 更新内容
 
@@ -78,15 +84,4 @@
 
 这是独立开发的 Chrome Manifest V3 扩展，与 AutoDL 官方无隶属关系。插件在 AutoDL 控制台页面运行，使用浏览器已有的登录状态，无需填入密码或 API 密钥。`storage` 用于保存当前浏览器会话中的任务状态，`notifications` 用于发送本地通知。反馈问题时请遮挡实例 ID、账号、余额、SSH 信息和凭证。
 
-已在真实页面演练到创建前。Bark 测试消息已在手机收到；开机后刷新参数变化、补发与防重复通知通过了模拟测试，修复后尚未通过真实付费开机验证自动推送。付费开机确认、正式克隆提交和数据完整性尚未做真实付费闭环验证。页面改版可能影响识别。
-
-### 本地测试
-
-安装扩展无需构建。开发者可在仓库根目录运行以下模拟测试，无需登录 AutoDL。
-
-```sh
-node tests/worker.cjs
-bash tests/mock.sh
-```
-
-第一项需要 Node.js，第二项默认使用 macOS 的 Google Chrome。其他环境可用 `CHROME` 环境变量指定 Chrome 可执行文件路径。
+真实页面已验证按名称识别多个实例，克隆演练到创建前。模拟测试覆盖多实例状态变化、跨标签页去重、原机开机、补发和克隆流程。页面改版可能影响识别，请在控制台核实计费、运行状态和克隆后的数据完整性。
